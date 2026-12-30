@@ -1,12 +1,52 @@
-# React + Vite
+# Sonora · Voice workspace
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A local React dashboard for creating, configuring, and voice-testing Pipecat agents. Prompts and configurations are stored by the local FastAPI backend; provider credentials stay in `backend/.env`.
 
-Currently, two official plugins are available:
+## Frontend layout
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+```text
+src/
+├── api/                 API client
+├── app/                 Routes and query client
+├── assets/fonts/        Figtree font and license
+├── components/
+│   ├── agents/          Voice test and provider configuration
+│   ├── layout/          App shell and navigation
+│   ├── shared/          Reusable status and page headings
+│   └── ui/              shadcn/ui components
+├── hooks/               Query keys and voice session hook
+└── pages/
+    ├── agents/          Agent list and combined configuration/live workspace
+    └── providers/       Provider readiness page
+```
 
-## Expanding the ESLint configuration
+## Pages
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+| Route | Purpose |
+|---|---|
+| `/` | Search and browse agent configurations |
+| Create agent dialog | Pick one of four templates to create and open its workspace |
+| `/agents/:id` | Manually save prompt and provider-chain changes; edit agent metadata in a dialog and open the live-test dialog |
+| `/providers` | Check provider credentials configured on the backend |
+
+## Run locally
+
+Start the backend and MongoDB from the repository root:
+
+```sh
+./backend/scripts/start_all.sh
+```
+
+Then run the dashboard:
+
+```sh
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173. The API defaults to http://127.0.0.1:8000; set `VITE_API_URL` to override it.
+
+## Stack and design
+
+React, React Router, TanStack Query, Pipecat’s JavaScript client, Vite, Tailwind CSS v4, shadcn/ui, and Lucide icons. The dashboard uses shadcn’s [dashboard blocks](https://ui.shadcn.com/blocks/dashboard) for its sidebar and data-table structure. The agent configuration and live-test flow take cues from the [ElevenLabs Agents quickstart](https://elevenlabs.io/docs/eleven-agents/quickstart/) and [analytics workspace](https://elevenlabs.io/docs/eleven-agents/dashboard), without adding analytics that the local API does not provide.

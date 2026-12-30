@@ -1,16 +1,11 @@
 {
-  "agent_id": "realtime_bot_openai",
+  "agent_id": "local-realtime",
+  "system_prompt": "You are a helpful voice assistant.",
   "pipeline_type": "speech-to-speech",
   "sts": {
     "provider": "OpenAIRealtime",
     "params": {
-      "model": "gpt-4o-realtime-preview",
       "voice": "alloy"
     }
-  },
-  "transport": {
-    "type": "websocket",
-    "host": "0.0.0.0",
-    "port": 8766
   }
 }

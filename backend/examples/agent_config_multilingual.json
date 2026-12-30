@@ -1,28 +1,20 @@
 {
-  "agent_id": "multilingual_bot_whisper_anthropic_elevenlabs",
+  "agent_id": "spanish-assistant",
+  "name": "Local assistant",
+  "system_prompt": "Speak Spanish. Keep responses brief.",
   "pipeline_type": "cascaded",
   "stt": {
-    "provider": "Whisper",
+    "provider": "Deepgram",
     "params": {
-      "model": "base"
+      "language": "es"
     }
   },
   "llm": {
-    "provider": "Anthropic",
-    "params": {
-      "model": "claude-3-5-sonnet-20241022"
-    }
+    "provider": "OpenAI",
+    "params": {}
   },
   "tts": {
-    "provider": "ElevenLabs",
-    "params": {
-      "voice_id": "EXAVITQu4vr4xnSDxMaL",
-      "model": "eleven_turbo_v2_5"
-    }
-  },
-  "transport": {
-    "type": "websocket",
-    "host": "0.0.0.0",
-    "port": 8767
+    "provider": "OpenAI",
+    "params": {}
   }
 }

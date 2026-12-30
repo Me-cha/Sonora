@@ -1,30 +1,18 @@
 {
-  "agent_id": "support_bot_deepgram_openai_cartesia",
+  "agent_id": "local-assistant",
+  "name": "Local assistant",
+  "system_prompt": "You are a helpful voice assistant. Keep responses brief and conversational.",
   "pipeline_type": "cascaded",
   "stt": {
     "provider": "Deepgram",
-    "params": {
-      "language": "en-US",
-      "model": "nova-2"
-    }
+    "params": {}
   },
   "llm": {
     "provider": "OpenAI",
-    "params": {
-      "model": "gpt-4o"
-    }
+    "params": {}
   },
   "tts": {
-    "provider": "Cartesia",
-    "params": {
-      "voice_id": "79a125e8-cd45-4c13-8a67-188112f4dd22",
-      "language": "en",
-      "model_id": "sonic-english"
-    }
-  },
-  "transport": {
-    "type": "websocket",
-    "host": "0.0.0.0",
-    "port": 8765
+    "provider": "OpenAI",
+    "params": {}
   }
 }

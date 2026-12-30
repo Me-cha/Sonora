@@ -1,3 +1,5 @@
+> Historical notes for the old backend. Use [README.md](README.md) for the current API, dependencies and commands. Claims and examples below are not current verification.
+
 # Modular Pipeline Architecture Guide for PipeCat & Plivo
 
 **Author:** AI Pipeline Expert  

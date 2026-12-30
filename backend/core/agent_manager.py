@@ -1,300 +1,134 @@
-"""
-Agent Manager for Modular Pipecat Backend
-"""
+"""Persistent agent definitions, with one explicitly managed local voice runtime."""
 import asyncio
-import logging
-from typing import Dict, Any, Optional
-from core.pipeline.factory import create_pipeline, validate_agent_config
+from datetime import datetime, timezone
+from typing import Any
+from bson import ObjectId
+
+from app.schemas.config import AgentConfigRequest
 from database.connection import get_database
 
-logger = logging.getLogger(__name__)
+class AgentNotFound(Exception):
+    pass
+
+class AgentConflict(Exception):
+    pass
+
+class RuntimeUnavailable(Exception):
+    pass
 
 class AgentManager:
-    """
-    Manages agent lifecycle, configuration, and pipeline creation
-    """
-    
     def __init__(self):
-        self.active_agents: Dict[str, Any] = {}
-        self.db = get_database()
-    
-    async def create_agent(self, agent_config: Dict[str, Any]) -> str:
-        """
-        Create a new agent from configuration
-        
-        Args:
-            agent_config: Agent configuration dictionary
-        
-        Returns:
-            Agent ID
-        """
-        try:
-            # Validate configuration
-            validate_agent_config(agent_config)
-            
-            agent_id = agent_config["agent_id"]
-            
-            # Store configuration in database
-            await self.save_agent_config(agent_id, agent_config)
-            
-            # Create pipeline
-            pipeline = create_pipeline(agent_config)
-            
-            # Store active agent
-            self.active_agents[agent_id] = {
-                "config": agent_config,
-                "pipeline": pipeline,
-                "status": "created"
-            }
-            
-            logger.info(f"Agent {agent_id} created successfully")
-            return agent_id
-            
-        except Exception as e:
-            logger.error(f"Failed to create agent: {str(e)}")
-            raise
-    
-    async def start_agent(self, agent_id: str) -> bool:
-        """
-        Start an agent pipeline
-        
-        Args:
-            agent_id: Agent identifier
-        
-        Returns:
-            True if started successfully
-        """
-        try:
-            if agent_id not in self.active_agents:
-                # Load from database
-                await self.load_agent(agent_id)
-            
-            agent = self.active_agents[agent_id]
-            pipeline = agent["pipeline"]
-            
-            # Start pipeline
-            await pipeline.start()
-            
-            agent["status"] = "running"
-            logger.info(f"Agent {agent_id} started successfully")
-            return True
-            
-        except Exception as e:
-            logger.error(f"Failed to start agent {agent_id}: {str(e)}")
-            raise
-    
-    async def stop_agent(self, agent_id: str) -> bool:
-        """
-        Stop an agent pipeline
-        
-        Args:
-            agent_id: Agent identifier
-        
-        Returns:
-            True if stopped successfully
-        """
-        try:
-            if agent_id not in self.active_agents:
-                logger.warning(f"Agent {agent_id} not found in active agents")
-                return False
-            
-            agent = self.active_agents[agent_id]
-            pipeline = agent["pipeline"]
-            
-            # Stop pipeline
-            await pipeline.stop()
-            
-            agent["status"] = "stopped"
-            logger.info(f"Agent {agent_id} stopped successfully")
-            return True
-            
-        except Exception as e:
-            logger.error(f"Failed to stop agent {agent_id}: {str(e)}")
-            raise
-    
-    async def delete_agent(self, agent_id: str) -> bool:
-        """
-        Delete an agent and its configuration
-        
-        Args:
-            agent_id: Agent identifier
-        
-        Returns:
-            True if deleted successfully
-        """
-        try:
-            # Stop agent if running
-            if agent_id in self.active_agents:
-                await self.stop_agent(agent_id)
-                del self.active_agents[agent_id]
-            
-            # Remove from database
-            result = await self.db.agents.delete_one({"agent_id": agent_id})
-            
-            logger.info(f"Agent {agent_id} deleted successfully")
-            return result.deleted_count > 0
-            
-        except Exception as e:
-            logger.error(f"Failed to delete agent {agent_id}: {str(e)}")
-            raise
-    
-    async def load_agent(self, agent_id: str) -> bool:
-        """
-        Load agent configuration from database and create pipeline
-        
-        Args:
-            agent_id: Agent identifier
-        
-        Returns:
-            True if loaded successfully
-        """
-        try:
-            # Load from database
-            agent_doc = await self.db.agents.find_one({"agent_id": agent_id})
-            
-            if not agent_doc:
-                raise ValueError(f"Agent {agent_id} not found in database")
-            
-            agent_config = agent_doc["config"]
-            
-            # Validate and create pipeline
-            validate_agent_config(agent_config)
-            pipeline = create_pipeline(agent_config)
-            
-            # Store in active agents
-            self.active_agents[agent_id] = {
-                "config": agent_config,
-                "pipeline": pipeline,
-                "status": "loaded"
-            }
-            
-            logger.info(f"Agent {agent_id} loaded successfully")
-            return True
-            
-        except Exception as e:
-            logger.error(f"Failed to load agent {agent_id}: {str(e)}")
-            raise
-    
-    async def save_agent_config(self, agent_id: str, agent_config: Dict[str, Any]):
-        """
-        Save agent configuration to database
-        
-        Args:
-            agent_id: Agent identifier
-            agent_config: Agent configuration
-        """
-        try:
-            await self.db.agents.update_one(
-                {"agent_id": agent_id},
-                {
-                    "$set": {
-                        "agent_id": agent_id,
-                        "config": agent_config,
-                        "updated_at": asyncio.get_event_loop().time()
-                    }
-                },
-                upsert=True
-            )
-            
-        except Exception as e:
-            logger.error(f"Failed to save agent config for {agent_id}: {str(e)}")
-            raise
-    
-    async def get_agent_config(self, agent_id: str) -> Optional[Dict[str, Any]]:
-        """
-        Get agent configuration
-        
-        Args:
-            agent_id: Agent identifier
-        
-        Returns:
-            Agent configuration or None if not found
-        """
-        try:
-            if agent_id in self.active_agents:
-                return self.active_agents[agent_id]["config"]
-            
-            agent_doc = await self.db.agents.find_one({"agent_id": agent_id})
-            return agent_doc["config"] if agent_doc else None
-            
-        except Exception as e:
-            logger.error(f"Failed to get agent config for {agent_id}: {str(e)}")
-            return None
-    
-    async def list_agents(self) -> Dict[str, Any]:
-        """
-        List all agents with their status
-        
-        Returns:
-            Dictionary of agent information
-        """
-        try:
-            agents = {}
-            
-            # Add active agents
-            for agent_id, agent_info in self.active_agents.items():
-                agents[agent_id] = {
-                    "status": agent_info["status"],
-                    "config": agent_info["config"]
-                }
-            
-            # Add database-only agents
-            async for agent_doc in self.db.agents.find({}):
-                agent_id = agent_doc["agent_id"]
-                if agent_id not in agents:
-                    agents[agent_id] = {
-                        "status": "stored",
-                        "config": agent_doc["config"]
-                    }
-            
-            return agents
-            
-        except Exception as e:
-            logger.error(f"Failed to list agents: {str(e)}")
-            return {}
-    
-    async def update_agent_config(self, agent_id: str, new_config: Dict[str, Any]) -> bool:
-        """
-        Update agent configuration
-        
-        Args:
-            agent_id: Agent identifier
-            new_config: New configuration
-        
-        Returns:
-            True if updated successfully
-        """
-        try:
-            # Validate new configuration
-            validate_agent_config(new_config)
-            
-            # Save to database
-            await self.save_agent_config(agent_id, new_config)
-            
-            # If agent is active, recreate pipeline
-            if agent_id in self.active_agents:
-                was_running = self.active_agents[agent_id]["status"] == "running"
-                
-                if was_running:
-                    await self.stop_agent(agent_id)
-                
-                # Recreate pipeline
-                pipeline = create_pipeline(new_config)
-                self.active_agents[agent_id] = {
-                    "config": new_config,
-                    "pipeline": pipeline,
-                    "status": "updated"
-                }
-                
-                if was_running:
-                    await self.start_agent(agent_id)
-            
-            logger.info(f"Agent {agent_id} configuration updated successfully")
-            return True
-            
-        except Exception as e:
-            logger.error(f"Failed to update agent {agent_id}: {str(e)}")
-            raise
+        self.active_agents: dict[str, dict[str, Any]] = {}
+        self._lock = asyncio.Lock()
 
-# Global agent manager instance
+    @property
+    def collection(self):
+        return get_database().agents
+
+    async def create_agent(self, config: dict) -> str:
+        agent_id = ObjectId()
+        config = {**config, "agent_id": str(agent_id)}
+        config = AgentConfigRequest.model_validate(config).model_dump(mode="json")
+        now = datetime.now(timezone.utc)
+        await self.collection.insert_one({
+            "_id": agent_id, "config": config,
+            "created_at": now, "updated_at": now,
+        })
+        return str(agent_id)
+
+    def _public_record(self, doc: dict) -> dict:
+        agent_id = str(doc["_id"])
+        runtime = self.active_agents.get(agent_id, {})
+        return {"config": {**doc["config"], "agent_id": agent_id}, "created_at": doc.get("created_at"),
+                "updated_at": doc.get("updated_at"),
+                "status": runtime.get("status", "stored"),
+                "last_error": runtime.get("last_error")}
+
+    async def get_agent(self, agent_id: str) -> dict:
+        doc = await self.collection.find_one({"_id": ObjectId(agent_id)}) if ObjectId.is_valid(agent_id) else None
+        if doc is None:
+            raise AgentNotFound(agent_id)
+        return self._public_record(doc)
+
+    async def get_agent_config(self, agent_id: str) -> dict:
+        return (await self.get_agent(agent_id))["config"]
+
+    async def list_agents(self) -> dict:
+        return {str(doc["_id"]): self._public_record(doc)
+                async for doc in self.collection.find({}).sort("created_at", -1)}
+
+    def _is_active(self, agent_id: str) -> bool:
+        entry = self.active_agents.get(agent_id)
+        return entry is not None and not entry["task"].done()
+
+    async def update_agent_config(self, agent_id: str, update: dict) -> None:
+        async with self._lock:
+            if self._is_active(agent_id):
+                raise AgentConflict("Stop the agent before editing its configuration")
+            current = await self.get_agent_config(agent_id)
+            merged = AgentConfigRequest.model_validate(current | update | {"agent_id": agent_id}).model_dump(mode="json")
+            await self.collection.update_one({"_id": ObjectId(agent_id)}, {"$set": {
+                "config": merged, "updated_at": datetime.now(timezone.utc),
+            }})
+            self.active_agents.pop(agent_id, None)
+
+    async def delete_agent(self, agent_id: str) -> None:
+        async with self._lock:
+            await self.get_agent(agent_id)
+            await self._stop(agent_id)
+            await self.collection.delete_one({"_id": ObjectId(agent_id)})
+            self.active_agents.pop(agent_id, None)
+
+    async def start_agent(self, agent_id: str) -> None:
+        async with self._lock:
+            config = await self.get_agent_config(agent_id)
+            from core.telephony import call_in_progress
+            if call_in_progress():
+                raise AgentConflict("Finish the phone call before starting a browser test")
+            if any(not entry["task"].done() for entry in self.active_agents.values()):
+                raise AgentConflict("This local backend supports one active voice agent; stop it first")
+            from core.pipeline.runtime import AgentRuntime
+            try:
+                runtime = AgentRuntime(config)
+            except ValueError as exc:
+                raise RuntimeUnavailable(str(exc)) from exc
+            except Exception as exc:
+                raise RuntimeUnavailable(f"Could not construct voice pipeline ({type(exc).__name__})") from exc
+            entry = {"runtime": runtime, "status": "starting", "last_error": None}
+            async def run():
+                try:
+                    await runtime.run(lambda: entry.update(status="running"))
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    entry.update(status="failed", last_error=f"Voice runtime failed: {exc or type(exc).__name__}")
+                finally:
+                    if entry["status"] != "failed":
+                        entry["status"] = "stopped"
+            entry["task"] = asyncio.create_task(run(), name=f"voice:{agent_id}")
+            self.active_agents[agent_id] = entry
+
+    async def _stop(self, agent_id: str):
+        entry = self.active_agents.get(agent_id)
+        if not entry or entry["task"].done():
+            return
+        try:
+            await asyncio.wait_for(entry["runtime"].stop(), timeout=10)
+            await asyncio.wait_for(asyncio.shield(entry["task"]), timeout=10)
+        except TimeoutError:
+            entry["task"].cancel()
+            await asyncio.gather(entry["task"], return_exceptions=True)
+        entry["status"] = "stopped"
+
+    async def stop_agent(self, agent_id: str):
+        async with self._lock:
+            await self.get_agent(agent_id)
+            await self._stop(agent_id)
+
+    async def shutdown(self):
+        async with self._lock:
+            for agent_id in list(self.active_agents):
+                await self._stop(agent_id)
+            self.active_agents.clear()
+
 agent_manager = AgentManager()

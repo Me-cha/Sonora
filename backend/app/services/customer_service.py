@@ -1,36 +1,34 @@
-from app.models.customer import CustomerModel
-from app.schemas.customer import CustomerCreate, CustomerUpdate
-from database.connection import get_database
+"""Existing contact CRUD, migrated to async PyMongo alongside agent storage."""
 from bson import ObjectId
+from fastapi import HTTPException
+from app.models.customer import CustomerModel
+from database.connection import get_database
 
-CUSTOMER_COLLECTION = "customers"
+def object_id(value):
+    if not ObjectId.is_valid(value):
+        raise HTTPException(status_code=422, detail="Invalid customer ID")
+    return ObjectId(value)
 
-def get_customer_collection():
-    db = get_database()
-    return db[CUSTOMER_COLLECTION]
+def record(doc):
+    if doc is None:
+        return None
+    return CustomerModel(**(doc | {"_id": str(doc["_id"])}))
 
-def create_customer(customer: CustomerCreate):
-    collection = get_customer_collection()
-    result = collection.insert_one(customer.dict())
+async def create_customer(customer):
+    result = await get_database().customers.insert_one(customer.model_dump())
     return str(result.inserted_id)
 
-def get_customer_by_id(customer_id: str):
-    collection = get_customer_collection()
-    customer = collection.find_one({"_id": ObjectId(customer_id)})
-    if customer:
-        return CustomerModel(**customer)
-    return None
+async def get_customer_by_id(customer_id):
+    return record(await get_database().customers.find_one({"_id": object_id(customer_id)}))
 
-def list_customers():
-    collection = get_customer_collection()
-    return [CustomerModel(**c) for c in collection.find()]
+async def list_customers():
+    return [record(doc) async for doc in get_database().customers.find({})]
 
-def update_customer(customer_id: str, update: CustomerUpdate):
-    collection = get_customer_collection()
-    result = collection.update_one({"_id": ObjectId(customer_id)}, {"$set": update.dict(exclude_unset=True)})
-    return result.modified_count > 0
+async def update_customer(customer_id, update):
+    result = await get_database().customers.update_one(
+        {"_id": object_id(customer_id)}, {"$set": update.model_dump(exclude_unset=True)})
+    return result.matched_count > 0
 
-def delete_customer(customer_id: str):
-    collection = get_customer_collection()
-    result = collection.delete_one({"_id": ObjectId(customer_id)})
+async def delete_customer(customer_id):
+    result = await get_database().customers.delete_one({"_id": object_id(customer_id)})
     return result.deleted_count > 0

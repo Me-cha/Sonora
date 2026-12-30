@@ -30,4 +30,8 @@ export default [
       ],
     },
   },
+  {
+    files: ['src/components/ui/**/*.jsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ]

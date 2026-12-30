@@ -1,354 +1,156 @@
-"""
-Agent API endpoints for managing voice agents
-"""
-from fastapi import APIRouter, HTTPException, status
-from typing import Dict, Any, List
-from pydantic import BaseModel
+"""Canonical local agent API. Saving configuration never starts paid services."""
+import asyncio
+import json
+import os
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from app.schemas.config import AgentConfigRequest, AgentConfigUpdate, AgentResponse, PROVIDERS, PARAMS
 from core.agent_manager import agent_manager
-import logging
-
-logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/v1/agents", tags=["agents"])
 
-class AgentConfigRequest(BaseModel):
-    """Request model for agent configuration"""
-    agent_id: str
-    stt: Dict[str, Any]
-    llm: Dict[str, Any]
-    tts: Dict[str, Any]
-    sts: Dict[str, Any] = None
-    transport: Dict[str, Any] = {"type": "websocket"}
-    pipeline_type: str = "cascaded"
+@router.get("/providers/elevenlabs/voices", response_model=AgentResponse)
+async def get_elevenlabs_voices():
+    key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+    if not key:
+        return AgentResponse(message="ElevenLabs key is not configured", data={"voices": []})
 
-class AgentConfigUpdate(BaseModel):
-    """Request model for updating agent configuration"""
-    stt: Dict[str, Any] = None
-    llm: Dict[str, Any] = None
-    tts: Dict[str, Any] = None
-    sts: Dict[str, Any] = None
-    transport: Dict[str, Any] = None
-    pipeline_type: str = None
+    def fetch():
+        request = Request("https://api.elevenlabs.io/v2/voices?page_size=100", headers={"xi-api-key": key})
+        with urlopen(request, timeout=8) as response:
+            payload = json.load(response)
+        return [{"id": voice["voice_id"], "name": voice.get("name") or voice["voice_id"],
+                 "category": voice.get("category"),
+                 "requires_paid_plan": (voice.get("sharing") or {}).get("status") == "copied"}
+                for voice in payload.get("voices", []) if voice.get("voice_id")]
 
-class AgentResponse(BaseModel):
-    """Response model for agent operations"""
-    success: bool
-    message: str
-    agent_id: str = None
-    data: Dict[str, Any] = None
-
-@router.post("/", response_model=AgentResponse)
-async def create_agent(config: AgentConfigRequest):
-    """
-    Create a new voice agent
-    """
     try:
-        agent_config = config.dict()
-        agent_id = await agent_manager.create_agent(agent_config)
-        
-        return AgentResponse(
-            success=True,
-            message=f"Agent {agent_id} created successfully",
-            agent_id=agent_id
-        )
-        
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
-    except Exception as e:
-        logger.error(f"Failed to create agent: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-@router.get("/", response_model=AgentResponse)
-async def list_agents():
-    """
-    List all voice agents
-    """
-    try:
-        agents = await agent_manager.list_agents()
-        
-        return AgentResponse(
-            success=True,
-            message="Agents retrieved successfully",
-            data={"agents": agents}
-        )
-        
-    except Exception as e:
-        logger.error(f"Failed to list agents: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-@router.get("/{agent_id}", response_model=AgentResponse)
-async def get_agent(agent_id: str):
-    """
-    Get specific agent configuration
-    """
-    try:
-        config = await agent_manager.get_agent_config(agent_id)
-        
-        if not config:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Agent {agent_id} not found"
-            )
-        
-        return AgentResponse(
-            success=True,
-            message=f"Agent {agent_id} retrieved successfully",
-            agent_id=agent_id,
-            data={"config": config}
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to get agent {agent_id}: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-@router.put("/{agent_id}", response_model=AgentResponse)
-async def update_agent(agent_id: str, update: AgentConfigUpdate):
-    """
-    Update agent configuration
-    """
-    try:
-        # Get current config
-        current_config = await agent_manager.get_agent_config(agent_id)
-        
-        if not current_config:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Agent {agent_id} not found"
-            )
-        
-        # Merge updates
-        new_config = current_config.copy()
-        update_dict = update.dict(exclude_unset=True)
-        
-        for key, value in update_dict.items():
-            if value is not None:
-                new_config[key] = value
-        
-        # Update agent
-        await agent_manager.update_agent_config(agent_id, new_config)
-        
-        return AgentResponse(
-            success=True,
-            message=f"Agent {agent_id} updated successfully",
-            agent_id=agent_id
-        )
-        
-    except HTTPException:
-        raise
-    except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
-    except Exception as e:
-        logger.error(f"Failed to update agent {agent_id}: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-@router.post("/{agent_id}/start", response_model=AgentResponse)
-async def start_agent(agent_id: str):
-    """
-    Start a voice agent
-    """
-    try:
-        success = await agent_manager.start_agent(agent_id)
-        
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Agent {agent_id} not found"
-            )
-        
-        return AgentResponse(
-            success=True,
-            message=f"Agent {agent_id} started successfully",
-            agent_id=agent_id
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to start agent {agent_id}: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-@router.post("/{agent_id}/stop", response_model=AgentResponse)
-async def stop_agent(agent_id: str):
-    """
-    Stop a voice agent
-    """
-    try:
-        success = await agent_manager.stop_agent(agent_id)
-        
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Agent {agent_id} not found"
-            )
-        
-        return AgentResponse(
-            success=True,
-            message=f"Agent {agent_id} stopped successfully",
-            agent_id=agent_id
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to stop agent {agent_id}: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
-
-@router.delete("/{agent_id}", response_model=AgentResponse)
-async def delete_agent(agent_id: str):
-    """
-    Delete a voice agent
-    """
-    try:
-        success = await agent_manager.delete_agent(agent_id)
-        
-        if not success:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Agent {agent_id} not found"
-            )
-        
-        return AgentResponse(
-            success=True,
-            message=f"Agent {agent_id} deleted successfully",
-            agent_id=agent_id
-        )
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to delete agent {agent_id}: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
+        voices = await asyncio.to_thread(fetch)
+    except HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"ElevenLabs rejected the voice list request (HTTP {exc.code}). Check the API key and its voice-list permissions.") from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not load ElevenLabs voices ({type(exc).__name__})") from exc
+    return AgentResponse(message="Available ElevenLabs voices", data={"voices": voices})
 
 @router.get("/providers/available", response_model=AgentResponse)
 async def get_available_providers():
-    """
-    Get list of available service providers
-    """
-    try:
-        from core.services.stt_services import STT_SERVICES
-        from core.services.tts_services import TTS_SERVICES
-        from core.services.llm_services import LLM_SERVICES
-        from core.services.sts_services import STS_SERVICES
-        
-        providers = {
-            "stt": list(STT_SERVICES.keys()),
-            "tts": list(TTS_SERVICES.keys()),
-            "llm": list(LLM_SERVICES.keys()),
-            "sts": list(STS_SERVICES.keys()),
-            "transport": ["websocket", "daily"]
-        }
-        
-        return AgentResponse(
-            success=True,
-            message="Available providers retrieved successfully",
-            data={"providers": providers}
-        )
-        
-    except Exception as e:
-        logger.error(f"Failed to get available providers: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
+    from core.services.catalog import provider_readiness
+    return AgentResponse(message="Provider capabilities", data={
+        "providers": {**{key: sorted(value) for key, value in PROVIDERS.items()}, "transport": ["websocket"]},
+        "readiness": provider_readiness(),
+        "parameters": {category: {provider: sorted(PARAMS[category, provider])
+                                  for provider in sorted(providers)}
+                       for category, providers in PROVIDERS.items()},
+    })
 
 @router.get("/config/template", response_model=AgentResponse)
 async def get_config_template():
-    """
-    Get agent configuration template
-    """
-    try:
-        template = {
-            "agent_id": "example_agent",
-            "pipeline_type": "cascaded",  # or "speech-to-speech"
-            "stt": {
-                "provider": "Deepgram",
-                "params": {
-                    "api_key": "${DEEPGRAM_API_KEY}",
-                    "language": "en-US",
-                    "model": "nova-2"
-                }
-            },
-            "llm": {
-                "provider": "OpenAI",
-                "params": {
-                    "api_key": "${OPENAI_API_KEY}",
-                    "model": "gpt-4o"
-                }
-            },
-            "tts": {
-                "provider": "Cartesia",
-                "params": {
-                    "api_key": "${CARTESIA_API_KEY}",
-                    "voice_id": "79a125e8-cd45-4c13-8a67-188112f4dd22",
-                    "language": "en"
-                }
-            },
-            "transport": {
-                "type": "websocket",
-                "host": "0.0.0.0",
-                "port": 8765
-            }
-        }
-        
-        sts_template = {
-            "agent_id": "example_sts_agent",
-            "pipeline_type": "speech-to-speech",
-            "sts": {
-                "provider": "OpenAIRealtime",
-                "params": {
-                    "api_key": "${OPENAI_API_KEY}",
-                    "model": "gpt-4o-realtime-preview",
-                    "voice": "alloy"
-                }
-            },
-            "transport": {
-                "type": "websocket",
-                "host": "0.0.0.0",
-                "port": 8765
-            }
-        }
-        
-        return AgentResponse(
-            success=True,
-            message="Configuration templates retrieved successfully",
-            data={
-                "cascaded_template": template,
-                "speech_to_speech_template": sts_template
-            }
-        )
-        
-    except Exception as e:
-        logger.error(f"Failed to get config template: {str(e)}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Internal server error"
-        )
+    templates = [
+        {
+            "id": "support",
+            "name": "Customer support",
+            "description": "Answer common questions, troubleshoot clearly, and hand off when needed.",
+            "config": AgentConfigRequest(
+                agent_id="support_agent", name="Customer Support", description="Handles customer questions and basic troubleshooting.",
+                system_prompt="You are a helpful customer support voice agent. Listen carefully, answer from the information the caller provides, and ask one clear question at a time when details are missing. Never invent policies, prices, or account information. If a request needs a human or you cannot resolve it, explain that clearly and offer a handoff.",
+                stt={"provider": "Deepgram", "params": {"model": "nova-3", "language": "en"}},
+                llm={"provider": "OpenAI", "params": {"model": "gpt-4.1-mini", "temperature": 0.3, "max_tokens": 500}},
+                tts={"provider": "OpenAI", "params": {"voice": "alloy"}},
+            ).model_dump(mode="json"),
+        },
+        {
+            "id": "appointments",
+            "name": "Appointment booking",
+            "description": "Collect booking details, confirm the caller’s preferences, and summarize the request.",
+            "config": AgentConfigRequest(
+                agent_id="appointment_agent", name="Appointment Assistant", description="Helps callers prepare an appointment request.",
+                system_prompt="You are a warm appointment-booking voice assistant. Gather the caller’s name, requested service, preferred date and time, and any important notes. Ask concise questions and repeat the details back for confirmation. Do not claim an appointment is booked unless a booking tool confirms it; if no such tool is available, clearly say you are recording a request for follow-up.",
+                stt={"provider": "Deepgram", "params": {"model": "nova-3", "language": "en"}},
+                llm={"provider": "OpenAI", "params": {"model": "gpt-4.1-mini", "temperature": 0.2, "max_tokens": 450}},
+                tts={"provider": "OpenAI", "params": {"voice": "shimmer"}},
+            ).model_dump(mode="json"),
+        },
+        {
+            "id": "lead_qualifier",
+            "name": "Lead qualification",
+            "description": "Understand a prospect’s needs, timeline, and fit through a short conversation.",
+            "config": AgentConfigRequest(
+                agent_id="lead_qualifier", name="Lead Qualifier", description="Qualifies inbound prospects and captures key context.",
+                system_prompt="You are a conversational lead-qualification voice agent. Ask about the caller’s goal, current approach, team or scale, timeline, and what a successful outcome looks like. Keep the conversation natural and brief. Do not pressure the caller or make unsupported product claims. End with a concise summary of their needs and the best next step.",
+                stt={"provider": "Deepgram", "params": {"model": "nova-3", "language": "en"}},
+                llm={"provider": "OpenAI", "params": {"model": "gpt-4.1-mini", "temperature": 0.5, "max_tokens": 650}},
+                tts={"provider": "OpenAI", "params": {"voice": "coral"}},
+            ).model_dump(mode="json"),
+        },
+        {
+            "id": "concierge",
+            "name": "Realtime concierge",
+            "description": "A natural, low-latency voice experience for welcoming and guiding callers.",
+            "config": AgentConfigRequest(
+                agent_id="concierge_agent", name="Voice Concierge", description="Welcomes callers and helps them find the right next step.",
+                system_prompt="You are a friendly voice concierge. Welcome the caller, find out what they need, and guide them to the right next step. Keep replies brief and natural for spoken conversation. Be clear when you do not know something, and never claim to have completed an action without a tool confirming it.",
+                pipeline_type="speech-to-speech",
+                sts={"provider": "OpenAIRealtime", "params": {"voice": "alloy"}},
+            ).model_dump(mode="json"),
+        },
+    ]
+    for template in templates:
+        template["config"].pop("agent_id", None)
+    return AgentResponse(message="Configuration templates", data={
+        "templates": templates,
+        "cascaded_template": AgentConfigRequest(
+            agent_id="example_agent", system_prompt="You are a concise, helpful voice assistant.",
+            stt={"provider": "Deepgram", "params": {}},
+            llm={"provider": "OpenAI", "params": {}},
+            tts={"provider": "OpenAI", "params": {}},
+        ).model_dump(mode="json", exclude={"agent_id"}),
+        "speech_to_speech_template": AgentConfigRequest(
+            agent_id="example_realtime", pipeline_type="speech-to-speech",
+            sts={"provider": "OpenAIRealtime", "params": {}},
+        ).model_dump(mode="json", exclude={"agent_id"}),
+    })
+
+@router.post("/", response_model=AgentResponse, status_code=201)
+async def create_agent(config: AgentConfigRequest):
+    agent_id = await agent_manager.create_agent(config.model_dump(mode="json"))
+    return AgentResponse(message="Agent saved", agent_id=agent_id, data=await agent_manager.get_agent(agent_id))
+
+class OutboundCallRequest(BaseModel):
+    to_number: str = Field(pattern=r"^\+[1-9]\d{1,14}$")
+
+@router.post("/{agent_id}/call", response_model=AgentResponse, status_code=202)
+async def call_agent(agent_id: str, request: OutboundCallRequest):
+    from core.telephony import dial_agent
+    result = await dial_agent(agent_id, request.to_number)
+    return AgentResponse(message="Call requested", agent_id=agent_id, data=result)
+
+@router.get("/", response_model=AgentResponse)
+async def list_agents():
+    return AgentResponse(message="Agents retrieved", data={"agents": await agent_manager.list_agents()})
+
+@router.get("/{agent_id}", response_model=AgentResponse)
+async def get_agent(agent_id: str):
+    return AgentResponse(message="Agent retrieved", agent_id=agent_id, data=await agent_manager.get_agent(agent_id))
+
+@router.put("/{agent_id}", response_model=AgentResponse)
+async def update_agent(agent_id: str, update: AgentConfigUpdate):
+    await agent_manager.update_agent_config(agent_id, update.model_dump(mode="json", exclude_unset=True))
+    return AgentResponse(message="Agent updated", agent_id=agent_id, data=await agent_manager.get_agent(agent_id))
+
+@router.delete("/{agent_id}", response_model=AgentResponse)
+async def delete_agent(agent_id: str):
+    await agent_manager.delete_agent(agent_id)
+    return AgentResponse(message="Agent deleted", agent_id=agent_id)
+
+@router.post("/{agent_id}/start", response_model=AgentResponse, status_code=202)
+async def start_agent(agent_id: str):
+    await agent_manager.start_agent(agent_id)
+    return AgentResponse(message="Voice startup requested; poll agent status", agent_id=agent_id,
+                         data=await agent_manager.get_agent(agent_id))
+
+@router.post("/{agent_id}/stop", response_model=AgentResponse)
+async def stop_agent(agent_id: str):
+    await agent_manager.stop_agent(agent_id)
+    return AgentResponse(message="Agent stopped", agent_id=agent_id, data=await agent_manager.get_agent(agent_id))

@@ -1,38 +1,17 @@
-import React from "react";
-import { createRoot } from "react-dom/client";
-import { ThemeProvider } from "@mui/material/styles";
-import CssBaseline from "@mui/material/CssBaseline";
-import App from "./App.jsx";
-import getTheme from "./theme/theme.js";
-import { ColorModeProvider, useColorMode } from "./theme/ColorModeContext.jsx";
-import "./index.css";
-import { AuthProvider } from "./context/AuthContext.jsx";
-import { HookProvider } from "./context/hookContext.jsx";
-import { Provider } from "react-redux";
-import { BrowserRouter } from "react-router-dom";
-import store from "./store/store.js";
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { TooltipProvider } from '@/components/ui/tooltip';
+import App from '@/app/App';
+import { queryClient } from '@/app/query-client';
+import '@/assets/fonts/figtree.css';
+import '@/index.css';
 
-const Main = () => {
-  const { mode } = useColorMode();
-  const theme = React.useMemo(() => getTheme(mode), [mode]);
-  return (
-    <ThemeProvider theme={theme}>
-      <CssBaseline />
-      <App />
-    </ThemeProvider>
-  );
-};
-
-createRoot(document.getElementById("root")).render(
-  <Provider store={store}>
-    <ColorModeProvider>
-      <HookProvider>
-        <AuthProvider>
-          <BrowserRouter>
-            <Main />
-          </BrowserRouter>
-        </AuthProvider>
-      </HookProvider>
-    </ColorModeProvider>
-  </Provider>
+createRoot(document.getElementById('root')).render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider><BrowserRouter><App /></BrowserRouter></TooltipProvider>
+    </QueryClientProvider>
+  </React.StrictMode>,
 );

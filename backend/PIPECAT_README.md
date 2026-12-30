@@ -1,3 +1,5 @@
+> Historical notes for the old backend. Use [README.md](README.md) for the current API, dependencies and commands. Claims and examples below are not current verification.
+
 # Modular Pipecat Backend
 
 A modular, configuration-driven voice agent backend built with Pipecat and FastAPI.
