@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { conversationApi } from '@/api/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { TopAgents } from './TopAgents';
 import { duration, number } from '@/pages/analytics/format';
 
 const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -23,7 +24,7 @@ function ActivityChart({ dates, max, selected, onSelect }) {
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex flex-col justify-between">
             <span className="border-t border-dashed" /><span className="border-t border-dashed" /><span className="border-t" />
           </div>
-          <ol className="relative flex h-40 items-end gap-0.5 sm:gap-1" aria-label="Choose a date to inspect">
+          <ol className="relative flex h-36 items-end sm:h-52 gap-0.5 sm:gap-1" aria-label="Choose a date to inspect">
             {dates.map((item) => {
               const count = item.browser + item.phone;
               return (
@@ -54,13 +55,13 @@ function ChannelMix({ browser, phone }) {
   const total = browser + phone;
   const share = total ? Math.round(browser / total * 100) : 0;
   return (
-    <Card className="shadow-none">
+    <Card className="gap-3 py-4 shadow-none">
       <CardHeader><CardTitle>Session mix</CardTitle><p className="text-xs text-muted-foreground">Browser tests and phone sessions</p></CardHeader>
       <CardContent>
         <figure data-picture aria-label="Share of sessions by channel" className="flex flex-wrap items-center gap-5">
-          <div aria-hidden="true" className="relative grid size-32 shrink-0 place-items-center rounded-full"
+          <div aria-hidden="true" className="relative grid size-24 shrink-0 place-items-center rounded-full"
             style={{ background: total ? `conic-gradient(var(--primary) 0 ${browser / total * 100}%, var(--chart-2) 0)` : 'var(--muted)' }}>
-            <div className="grid size-24 place-content-center rounded-full bg-card text-center">
+            <div className="grid size-[4.5rem] place-content-center rounded-full bg-card text-center">
               <span className="text-2xl font-semibold tabular-nums">{number.format(total)}</span>
               <span className="text-xs text-muted-foreground">sessions</span>
             </div>
@@ -114,7 +115,7 @@ export function DashboardOverview({ days, agentCount, liveCount, agentsLoading }
           ))}
         </dl>
       </Card>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
         <Card className="shadow-none">
           <CardHeader className="flex flex-wrap items-start justify-between gap-3">
             <div><CardTitle>Daily session activity</CardTitle><p className="mt-1 text-xs text-muted-foreground">Session start dates in UTC</p></div>
@@ -127,7 +128,10 @@ export function DashboardOverview({ days, agentCount, liveCount, agentsLoading }
               : <p className="text-sm text-muted-foreground">No activity in this date range.</p>}
           </CardContent>
         </Card>
-        {activity.isSuccess && <ChannelMix browser={total.browser} phone={total.phone} />}
+        <div className="grid gap-4">
+          {activity.isSuccess && <ChannelMix browser={total.browser} phone={total.phone} />}
+          <TopAgents days={days} />
+        </div>
       </div>
     </section>
   );

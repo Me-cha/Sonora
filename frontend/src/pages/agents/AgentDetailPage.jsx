@@ -197,7 +197,7 @@ export function AgentDetailPage() {
       <PageHeading
         eyebrow="AGENT · WORKSPACE"
         title={config.name || id}
-        description={<code className="font-mono text-xs">{id}</code>}
+        description={config.description?.trim()}
         action={<DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline">Actions<Ellipsis /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => setMetadataOpen(true)}><UserRoundPen />Agent Metadata</DropdownMenuItem><DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setConfirmDelete(true)}><Trash2 />Delete agent</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
       />
 

@@ -17,9 +17,10 @@ import {
 
 import { TablePagination } from '@/components/shared/TablePagination';
 
+const pageSize = 10;
+
 export function AnalyticsPage() {
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [agentId, setAgentId] = useState('');
@@ -73,6 +74,8 @@ export function AnalyticsPage() {
             <SelectItem value="agent_desc">Agent Z–A</SelectItem>
           </SelectContent>
         </Select>
+        {(history.data || page > 1) && <TablePagination page={page} pageSize={pageSize}
+          total={history.data?.total} loading={history.isFetching} onPageChange={setPage} />}
       </div>
       {agents.isError && <p role="alert" className="mb-3 text-sm text-destructive">Couldn’t load agent filters. Use Refresh to try again.</p>}
       {history.isPending && <p role="status" className="text-sm">Loading conversations…</p>}
@@ -100,12 +103,6 @@ export function AnalyticsPage() {
               ))}
             </TableBody>
           </Table>
-        </Card>
-      )}
-      {(history.data || page > 1) && (
-        <Card className="mt-3 gap-0 py-0 shadow-none">
-          <TablePagination page={page} pageSize={pageSize} total={history.data?.total} loading={history.isFetching}
-            onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </Card>
       )}
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>

@@ -15,13 +15,14 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
+const pageSize = 10;
+
 export function AgentsPage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [engine, setEngine] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
   const query = useQuery({
     queryKey: queryKeys.agents,
     queryFn: async ({ signal }) => (await agentApi.list({ signal })).data?.agents || {},
@@ -54,6 +55,8 @@ export function AgentsPage() {
             <SelectItem value="speech-to-speech">Realtime speech</SelectItem>
           </SelectContent>
         </Select>
+        {query.isSuccess && <TablePagination page={currentPage} pageSize={pageSize}
+          total={agents.length} onPageChange={setPage} />}
       </div>
       {query.isPending && <p role="status" className="text-sm text-muted-foreground">Loading agents…</p>}
       {query.isError && <p role="alert" className="text-sm text-destructive">{query.error.message} <Button variant="link" onClick={() => query.refetch()}>Retry</Button></p>}
@@ -91,10 +94,6 @@ export function AgentsPage() {
               );
             })}
           </div>
-          <Card className="gap-0 py-0 shadow-none">
-            <TablePagination page={currentPage} pageSize={pageSize} total={agents.length}
-              onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
-          </Card>
         </>
       )}
     </AppLayout>

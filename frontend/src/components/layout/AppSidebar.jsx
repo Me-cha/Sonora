@@ -19,7 +19,6 @@ const links = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/agents', label: 'Agents', icon: Bot },
   { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
-  { to: '/api-keys', label: 'API keys', icon: KeyRound },
 ];
 
 export function AppSidebar() {
@@ -50,6 +49,19 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="px-2 pb-4 group-data-[collapsible=icon]:hidden">
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip="API keys">
+                  <NavLink to="/api-keys" className={({ isActive }) => isActive ? 'text-sidebar-primary' : ''}>
+                    {createElement(KeyRound)}<span>API keys</span>
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupLabel>Local runtime</SidebarGroupLabel>
           <SidebarGroupContent>
