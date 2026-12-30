@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from app.schemas.config import AgentConfigRequest
 from core.pipeline.factory import build_pipeline, create_transport, PipelineBundle
-from core.pipeline.context_agg import create_context
+from core.pipeline.context_agg import create_aggregators, create_context
 from core.pipeline.runtime import AgentRuntime
 from core.services.catalog import create_service
 from pipecat.pipeline.pipeline import Pipeline
@@ -22,10 +22,14 @@ class PassThrough(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
-def local_bundle(config):
+def local_bundle(_config):
     transport = create_transport({})
-    return PipelineBundle(Pipeline([transport.input(), PassThrough(), transport.output()]),
-                          transport, create_context())
+    context = create_context()
+    aggregators = create_aggregators(context)
+    pipeline = Pipeline([transport.input(), aggregators.user(), PassThrough(),
+                         transport.output(), aggregators.assistant()])
+    return PipelineBundle(pipeline, transport, context, aggregators,
+                          llm_name=None, effective_services={})
 
 class PipelineTests(unittest.IsolatedAsyncioTestCase):
     async def test_prompt_and_context_are_isolated_per_pipeline(self):

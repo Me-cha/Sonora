@@ -1,6 +1,7 @@
 # Sonora
 
 [![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+[![CI](https://github.com/Me-cha/Sonora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Me-cha/Sonora/actions/workflows/ci.yml)
 
 Sonora is a local, single-user workspace for creating and testing voice agents.
 Start with an agent template, choose speech and model providers, then run a
