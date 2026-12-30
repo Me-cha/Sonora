@@ -18,9 +18,10 @@ from pipecat.workers.runner import WorkerRunner
 
 from core.agent_manager import agent_manager
 from core.pipeline.factory import build_pipeline
+from core.pipeline.telemetry import SessionTelemetry
 from core.services.catalog import check_credentials
 
-_pending: dict[str, str] = {}
+_pending: dict[str, dict] = {}
 _active_call = False
 _lock = asyncio.Lock()
 
@@ -46,6 +47,8 @@ def _settings():
     parsed = urlparse(values["PUBLIC_BASE_URL"])
     if parsed.scheme != "https" or not parsed.hostname or parsed.hostname in {"localhost", "127.0.0.1"}:
         raise HTTPException(503, "PUBLIC_BASE_URL must be a public HTTPS URL that forwards to port 8000")
+    # Accept common formatting in .env while sending E.164 to Twilio.
+    values["TWILIO_FROM_NUMBER"] = re.sub(r"[\s().-]", "", values["TWILIO_FROM_NUMBER"])
     if not re.fullmatch(r"\+[1-9]\d{1,14}", values["TWILIO_FROM_NUMBER"]):
         raise HTTPException(503, "TWILIO_FROM_NUMBER must be in E.164 format")
     return values
@@ -54,18 +57,18 @@ def _settings():
 async def dial_agent(agent_id: str, to_number: str) -> dict:
     if not re.fullmatch(r"\+[1-9]\d{1,14}", to_number):
         raise HTTPException(422, "Phone number must be in E.164 format")
-    config = await agent_manager.get_agent_config(agent_id)
-    try:
-        check_credentials(config)
-    except ValueError as exc:
-        raise HTTPException(503, str(exc)) from exc
     settings = _settings()
     global _active_call
-    async with _lock:
+    async with agent_manager._lock, _lock:
         if _active_call or _pending or any(not e["task"].done() for e in agent_manager.active_agents.values()):
             raise HTTPException(409, "Finish the current voice session before calling")
+        config = await agent_manager.get_agent_config(agent_id)
+        try:
+            check_credentials(config)
+        except ValueError as exc:
+            raise HTTPException(503, str(exc)) from exc
         token = secrets.token_urlsafe(32)
-        _pending[token] = agent_id
+        _pending[token] = config
         _active_call = True
         asyncio.create_task(_expire_pending(token))
 
@@ -87,7 +90,18 @@ async def dial_agent(agent_id: str, to_number: str) -> dict:
         result = await asyncio.to_thread(send)
         return {"call_sid": result["sid"], "status": result.get("status", "queued"), "to_number": to_number}
     except HTTPError as exc:
-        raise HTTPException(502, f"Twilio rejected the call (HTTP {exc.code})") from exc
+        try:
+            body = json.loads(exc.read().decode("utf-8"))
+            detail = body.get("message", "")
+            provider_code = body.get("code")
+        except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+            detail, provider_code = "", None
+        provider_reason = f": {detail}" if detail else ""
+        provider_code_text = f" (Twilio code {provider_code})" if provider_code else ""
+        raise HTTPException(
+            502,
+            f"Twilio rejected the call (HTTP {exc.code}){provider_code_text}{provider_reason}",
+        ) from exc
     except (URLError, TimeoutError) as exc:
         raise HTTPException(502, "Could not reach Twilio to start the call") from exc
     finally:
@@ -101,29 +115,55 @@ async def dial_agent(agent_id: str, to_number: str) -> dict:
 async def handle_stream(websocket: WebSocket, token: str):
     global _active_call
     async with _lock:
-        agent_id = _pending.pop(token, None)
-    if not agent_id:
+        config = _pending.pop(token, None)
+    if config is None:
         await websocket.close(code=1008)
         return
-    await websocket.accept()
     runner = None
+    telemetry = SessionTelemetry(config, "twilio")
+    outcome = "completed"
+    error = None
     try:
-        config = await agent_manager.get_agent_config(agent_id)
+        await websocket.accept()
         runner_args = WebSocketRunnerArguments(websocket=websocket)
-        transport = await create_transport(runner_args)
+        transport = await asyncio.wait_for(create_transport(runner_args), timeout=10)
         if runner_args.transport_type != "twilio":
             raise ValueError("Expected Twilio Media Streams")
+        telemetry.call_sid = runner_args.call_data.call_id
         bundle = build_pipeline(config, transport=transport)
+        telemetry.attach(bundle)
         worker = PipelineWorker(bundle.pipeline, params=PipelineParams(
-            audio_in_sample_rate=8000, audio_out_sample_rate=8000), idle_timeout_secs=300)
+            audio_in_sample_rate=8000, audio_out_sample_rate=8000, enable_metrics=True,
+            enable_usage_metrics=True), idle_timeout_secs=300, enable_rtvi=False,
+            observers=[telemetry, telemetry.latency])
+        telemetry.watch_errors(worker)
         runner = WorkerRunner(handle_sigint=False, handle_sigterm=False)
         @transport.event_handler("on_client_disconnected")
         async def on_disconnect(_transport, _client):
             await runner.cancel(reason="Phone call ended")
+        @worker.event_handler("on_pipeline_error")
+        async def on_pipeline_error(_worker, frame):
+            nonlocal error
+            if frame.fatal or "consecutive TTS contexts completed with no audio" in str(frame.error):
+                error = str(frame.error)
+                await runner.cancel(reason="Voice pipeline failed")
+
         await runner.add_workers(worker)
         await runner.run()
+        if error:
+            outcome = "failed"
+    except asyncio.CancelledError:
+        outcome = "cancelled"
+        raise
+    except Exception as exc:
+        outcome = "failed"
+        error = f"Phone runtime failed ({type(exc).__name__})"
+        raise
     finally:
-        if runner:
-            await runner.cancel(reason="Twilio stream closed")
-        async with _lock:
-            _active_call = False
+        try:
+            if runner:
+                await runner.cancel(reason="Twilio stream closed")
+            await telemetry.save(outcome, error)
+        finally:
+            async with _lock:
+                _active_call = False

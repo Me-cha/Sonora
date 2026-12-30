@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import ValidationError
 from pymongo.errors import DuplicateKeyError, PyMongoError
-from app.api.v1 import agents, customer
+from app.api.v1 import agents, conversations, customer
 from core.agent_manager import agent_manager, AgentNotFound, AgentConflict, RuntimeUnavailable
 from database.connection import connect_database, close_database, ping_database
 
@@ -34,6 +34,7 @@ async def local_http_only(request: Request, call_next):
         return JSONResponse(status_code=403, content={"detail": "The API is local only"})
     return await call_next(request)
 app.include_router(agents.router)
+app.include_router(conversations.router)
 app.include_router(customer.router, prefix="/api/v1")
 
 @app.websocket("/api/v1/telephony/stream/{token}")

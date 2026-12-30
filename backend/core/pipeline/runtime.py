@@ -3,13 +3,18 @@ import asyncio
 from pipecat.pipeline.worker import PipelineWorker, PipelineParams
 from pipecat.workers.runner import WorkerRunner
 from core.pipeline.factory import build_pipeline
+from core.pipeline.telemetry import SessionTelemetry
 
 class AgentRuntime:
     def __init__(self, config):
         bundle = build_pipeline(config)
         self.transport = bundle.transport
+        self.telemetry = SessionTelemetry(config, "browser", bundle)
         self.worker = PipelineWorker(bundle.pipeline, params=PipelineParams(
-            audio_in_sample_rate=16000, audio_out_sample_rate=24000), idle_timeout_secs=300)
+            audio_in_sample_rate=16000, audio_out_sample_rate=24000, enable_metrics=True,
+            enable_usage_metrics=True), idle_timeout_secs=300,
+            observers=[self.telemetry, self.telemetry.latency])
+        self.telemetry.watch_errors(self.worker)
         self.runner = WorkerRunner(handle_sigint=False, handle_sigterm=False)
         self._stopping = False
         self._error = None

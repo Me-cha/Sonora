@@ -13,6 +13,9 @@ class PipelineBundle:
     pipeline: Pipeline
     transport: BaseTransport
     context: object
+    aggregators: object
+    llm_name: str | None
+    effective_services: dict
 
 def create_transport(transport_config: dict):
     # One local listener, one active conversation; agent config cannot expose arbitrary ports.
@@ -31,14 +34,29 @@ def build_pipeline(config: dict, transport: BaseTransport | None = None) -> Pipe
     transport = transport or create_transport(config["transport"])
     context = create_context()
     aggregators = create_aggregators(context)
-    if config["pipeline_type"] == "speech-to-speech":
-        stages = [transport.input(), aggregators.user(), create_service("sts", config["sts"], config["system_prompt"]),
+    categories = ("sts",) if config["pipeline_type"] == "speech-to-speech" else ("stt", "llm", "tts")
+    services = {
+        kind: create_service(kind, config[kind], config["system_prompt"])
+        for kind in categories
+    }
+    if "sts" in services:
+        stages = [transport.input(), aggregators.user(), services["sts"],
                   transport.output(), aggregators.assistant()]
     else:
-        stages = [transport.input(), create_service("stt", config["stt"]), aggregators.user(),
-                  create_service("llm", config["llm"], config["system_prompt"]), create_service("tts", config["tts"]),
-                  transport.output(), aggregators.assistant()]
-    return PipelineBundle(Pipeline(stages), transport, context)
+        stages = [transport.input(), services["stt"], aggregators.user(), services["llm"],
+                  services["tts"], transport.output(), aggregators.assistant()]
+
+    effective_services = {}
+    for kind, service in services.items():
+        settings = {}
+        for key in ("model", "voice", "language", "temperature", "max_tokens"):
+            value = getattr(service.settings, key, None)
+            if isinstance(value, (str, int, float)):
+                settings[key] = value
+        effective_services[kind] = settings
+    llm_name = services["llm"].name if "llm" in services else None
+    return PipelineBundle(Pipeline(stages), transport, context, aggregators, llm_name,
+                          effective_services)
 
 def create_pipeline(config: dict) -> Pipeline:
     return build_pipeline(config).pipeline

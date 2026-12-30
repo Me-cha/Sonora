@@ -7,6 +7,8 @@ const AgentsPage = lazy(() => import('@/pages/agents/AgentsPage').then((module) 
 const AgentDetailPage = lazy(() => import('@/pages/agents/AgentDetailPage').then((module) => ({ default: module.AgentDetailPage })));
 const ProvidersPage = lazy(() => import('@/pages/providers/ProvidersPage').then((module) => ({ default: module.ProvidersPage })));
 
+const AnalyticsPage = lazy(() => import('@/pages/analytics/AnalyticsPage').then((module) => ({ default: module.AnalyticsPage })));
+
 function PageFallback() {
   return <AppLayout><div className="grid min-h-72 place-items-center"><LoaderCircle className="size-5 animate-spin text-muted-foreground" /></div></AppLayout>;
 }
@@ -26,6 +28,7 @@ export default function App() {
     <Route path="/agents/new" element={<Navigate to="/" replace />} />
     <Route path="/agents/:id" element={<AgentDetailPage />} />
     <Route path="/agents/:id/edit" element={<LegacyEditRedirect />} />
+    <Route path="/analytics" element={<AnalyticsPage />} />
     <Route path="/providers" element={<ProvidersPage />} />
     <Route path="*" element={<NotFoundPage />} />
   </Routes></Suspense>;

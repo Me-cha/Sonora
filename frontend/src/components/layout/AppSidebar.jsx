@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { Activity, AudioLines, Bot, Settings2 } from 'lucide-react';
+import { Activity, AudioLines, Bot, ChartNoAxesCombined, Settings2 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import {
   Sidebar,
@@ -17,6 +17,7 @@ import {
 
 const links = [
   { to: '/', label: 'Agents', icon: Bot, end: true },
+  { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
   { to: '/providers', label: 'Providers', icon: Settings2 },
 ];
 

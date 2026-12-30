@@ -13,6 +13,7 @@ async def connect_database():
     )
     try:
         await _client.admin.command("ping")
+        await get_database().conversations.create_index([("started_at", -1), ("_id", -1)])
         index_cursor = await get_database().agents.list_indexes()
         indexes = await index_cursor.to_list()
         if any(index["name"] == "agent_id_1" for index in indexes):

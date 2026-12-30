@@ -96,13 +96,17 @@ class AgentManager:
                 raise RuntimeUnavailable(f"Could not construct voice pipeline ({type(exc).__name__})") from exc
             entry = {"runtime": runtime, "status": "starting", "last_error": None}
             async def run():
+                outcome = "completed"
                 try:
                     await runtime.run(lambda: entry.update(status="running"))
                 except asyncio.CancelledError:
+                    outcome = "cancelled"
                     raise
                 except Exception as exc:
+                    outcome = "failed"
                     entry.update(status="failed", last_error=f"Voice runtime failed: {exc or type(exc).__name__}")
                 finally:
+                    await runtime.telemetry.save(outcome, entry["last_error"])
                     if entry["status"] != "failed":
                         entry["status"] = "stopped"
             entry["task"] = asyncio.create_task(run(), name=f"voice:{agent_id}")

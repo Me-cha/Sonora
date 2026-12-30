@@ -37,3 +37,14 @@ export const agentApi = {
   stop: (id) => request(`${agentPath(id)}/stop`, post()),
   call: (id, toNumber) => request(`${agentPath(id)}/call`, post({ to_number: toNumber })),
 };
+
+export const conversationApi = {
+  list: ({ offset = 0, agentId = '', search = '', sort = 'newest', signal } = {}) => {
+    const params = new URLSearchParams({ offset, sort });
+    if (agentId) params.set('agent_id', agentId);
+    if (search) params.set('search', search);
+    return request(`/api/v1/conversations?${params}`, { signal });
+  },
+  agents: (signal) => request('/api/v1/conversations/agents', { signal }),
+  get: (id, signal) => request(`/api/v1/conversations/${encodeURIComponent(id)}`, { signal }),
+};

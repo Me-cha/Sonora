@@ -8,6 +8,7 @@ const routeNames = [
   [/^\/$/, 'Agents'],
   [/^\/agents\/new$/, 'New agent'],
   [/^\/agents\/[^/]+$/, 'Agent details'],
+  [/^\/analytics$/, 'Analytics'],
   [/^\/providers$/, 'Providers'],
 ];
 
