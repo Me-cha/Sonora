@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 PROVIDERS = {
     "stt": {"Deepgram", "Whisper", "OpenAI"},
     "llm": {"OpenAI", "Anthropic", "Google"},
-    "tts": {"Cartesia", "ElevenLabs", "OpenAI"},
+    "tts": {"Cartesia", "ElevenLabs", "ElevenLabs Dialogue", "OpenAI"},
     "sts": {"OpenAIRealtime"},
 }
 PARAMS = {
@@ -17,6 +17,7 @@ PARAMS = {
     ("llm", "Google"): {"model", "temperature", "max_tokens"},
     ("tts", "Cartesia"): {"model", "voice_id", "language"},
     ("tts", "ElevenLabs"): {"model", "voice_id", "language"},
+    ("tts", "ElevenLabs Dialogue"): {"model", "voice_id", "language"},
     ("tts", "OpenAI"): {"model", "voice"},
     ("sts", "OpenAIRealtime"): {"model", "voice"},
 }
@@ -75,6 +76,9 @@ class AgentConfigRequest(StrictModel):
                         raise ValueError("max_tokens must be a positive integer")
                 elif not isinstance(value, str) or not value.strip():
                     raise ValueError(f"{key} must be a non-empty string")
+            model = service.params.get("model")
+            if service.provider == "ElevenLabs Dialogue" and model and not model.startswith(("eleven_v3", "eleven_v4")):
+                raise ValueError("ElevenLabs Dialogue requires an Eleven v3 or v4 model")
         return self
 
 class AgentConfigUpdate(StrictModel):

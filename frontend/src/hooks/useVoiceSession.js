@@ -28,6 +28,7 @@ export function useVoiceSession(agentId) {
   const refreshRuntime = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: queryKeys.agent(agentId) });
     queryClient.invalidateQueries({ queryKey: queryKeys.agents });
+    queryClient.invalidateQueries({ queryKey: ['conversations'] });
   }, [agentId, queryClient]);
 
   const append = useCallback((role, text) => {

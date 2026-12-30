@@ -18,18 +18,20 @@ src/
 └── pages/
     ├── agents/          Agent list and combined configuration/live workspace
     ├── analytics/       Session history and detail drawer
-    └── providers/       Provider readiness page
+    ├── dashboard/       Workspace metrics and most used agents
+    └── api-keys/        Provider credential readiness
 ```
 
 ## Pages
 
 | Route | Purpose |
 |---|---|
-| `/` | Search and browse agent configurations |
+| `/` | View workspace analytics and most used agents |
+| `/agents` | Search, browse, and create agents |
 | Create agent dialog | Pick one of four templates to create and open its workspace |
 | `/agents/:id` | Manually save prompt and provider-chain changes; edit agent metadata in a dialog and open the live-test dialog |
 | `/analytics` | Browse session transcripts, settings, and metrics |
-| `/providers` | Check provider credentials configured on the backend |
+| `/api-keys` | Filter provider credentials and check configuration status |
 
 ## Run locally
 

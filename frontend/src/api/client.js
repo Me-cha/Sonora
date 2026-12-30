@@ -39,12 +39,15 @@ export const agentApi = {
 };
 
 export const conversationApi = {
-  list: ({ offset = 0, agentId = '', search = '', sort = 'newest', signal } = {}) => {
-    const params = new URLSearchParams({ offset, sort });
+  list: ({ offset = 0, limit = 10, agentId = '', search = '', sort = 'newest', signal } = {}) => {
+    const params = new URLSearchParams({ offset, limit, sort });
     if (agentId) params.set('agent_id', agentId);
     if (search) params.set('search', search);
     return request(`/api/v1/conversations?${params}`, { signal });
   },
+  overview: (days, signal) => request(`/api/v1/conversations/overview?days=${days}`, { signal }),
+  topAgents: (days, signal) => request(`/api/v1/conversations/top-agents?days=${days}`, { signal }),
+  activity: (days, signal) => request(`/api/v1/conversations/activity?days=${days}`, { signal }),
   agents: (signal) => request('/api/v1/conversations/agents', { signal }),
   get: (id, signal) => request(`/api/v1/conversations/${encodeURIComponent(id)}`, { signal }),
 };

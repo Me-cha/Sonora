@@ -106,7 +106,7 @@ export function AgentDetailPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.agents });
       queryClient.removeQueries({ queryKey: queryKeys.agent(id) });
-      navigate('/');
+      navigate('/agents');
     },
   });
 
@@ -127,6 +127,20 @@ export function AgentDetailPage() {
       : { ...current, pipeline_type: type, sts: null, ...Object.fromEntries(['stt', 'llm', 'tts'].map((service) => [service, current[service] || defaultServices[service]])) };
     setChainDraft(next);
     setSelectedService(type === 'speech-to-speech' ? 'sts' : 'stt');
+  }
+
+  function changeProvider(kind, provider) {
+    setChainDraft((current) => {
+      const previous = current[kind];
+      const elevenLabsProviders = ['ElevenLabs', 'ElevenLabs Dialogue'];
+      const params = {};
+      if (kind === 'tts' && elevenLabsProviders.includes(previous?.provider) && elevenLabsProviders.includes(provider)) {
+        for (const field of ['voice_id', 'language']) {
+          if (previous.params?.[field]) params[field] = previous.params[field];
+        }
+      }
+      return { ...current, [kind]: { provider, params } };
+    });
   }
 
   function updateService(service, field, value) {
@@ -172,14 +186,14 @@ export function AgentDetailPage() {
   }
 
   if (query.isLoading) return <AppLayout><Skeleton className="mb-5 h-8 w-24" /><Skeleton className="mb-8 h-20 w-full" /><div className="grid gap-4 lg:grid-cols-2"><Skeleton className="h-[420px] rounded-xl" /><Skeleton className="h-[420px] rounded-xl" /></div></AppLayout>;
-  if (query.isError) return <AppLayout><Button asChild variant="ghost" size="sm" className="mb-4 -ml-2"><Link to="/"><ArrowLeft />All agents</Link></Button><Card className="border-destructive/30 shadow-none"><CardContent className="p-5"><h1 className="font-semibold">Couldn’t open this agent</h1><p className="mt-1 text-sm text-muted-foreground">{query.error.message}</p></CardContent></Card></AppLayout>;
+  if (query.isError) return <AppLayout><Button asChild variant="ghost" size="sm" className="mb-4 -ml-2"><Link to="/agents"><ArrowLeft />All agents</Link></Button><Card className="border-destructive/30 shadow-none"><CardContent className="p-5"><h1 className="font-semibold">Couldn’t open this agent</h1><p className="mt-1 text-sm text-muted-foreground">{query.error.message}</p></CardContent></Card></AppLayout>;
 
   const isRealtime = currentChain.pipeline_type === 'speech-to-speech';
   const saveError = saveMutation.error?.message;
 
   return (
     <AppLayout>
-      <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2"><Link to="/"><ArrowLeft />All agents</Link></Button>
+      <Button asChild variant="ghost" size="sm" className="mb-4 -ml-2"><Link to="/agents"><ArrowLeft />All agents</Link></Button>
       <PageHeading
         eyebrow="AGENT · WORKSPACE"
         title={config.name || id}
@@ -203,7 +217,7 @@ export function AgentDetailPage() {
         </div>
       </div>
 
-      <Sheet open={Boolean(selectedService)} onOpenChange={(open) => { if (!open) setSelectedService(null); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl"><SheetHeader className="px-5"><SheetTitle>Configure {selectedService ? serviceInfo[selectedService].title.toLowerCase() : 'provider'}</SheetTitle><SheetDescription>Changes stay in this panel until you save the provider chain.</SheetDescription></SheetHeader>{selectedService && <div className="flex-1 overflow-y-auto px-5"><ServiceConfigCard kind={selectedService} config={currentChain[selectedService]} providers={providerQuery.data?.providers?.[selectedService] || []} readiness={providerQuery.data?.readiness?.[selectedService] || {}} onProviderChange={(provider) => setChainDraft((current) => ({ ...current, [selectedService]: { provider, params: {} } }))} onParamChange={(field, value) => updateService(selectedService, field, value)} />{saveError && <p role="alert" className="mt-3 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{saveError}</p>}</div>}<SheetFooter className="border-t px-5"><Button disabled={!chainDirty || blockedBySession || saveMutation.isPending} onClick={saveChain}>{saveMutation.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}{saveMutation.isPending ? 'Saving…' : 'Save provider chain'}</Button></SheetFooter></SheetContent></Sheet>
+      <Sheet open={Boolean(selectedService)} onOpenChange={(open) => { if (!open) setSelectedService(null); }}><SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl"><SheetHeader className="px-5"><SheetTitle>Configure {selectedService ? serviceInfo[selectedService].title.toLowerCase() : 'provider'}</SheetTitle><SheetDescription>Changes stay in this panel until you save the provider chain.</SheetDescription></SheetHeader>{selectedService && <div className="flex-1 overflow-y-auto px-5"><ServiceConfigCard kind={selectedService} config={currentChain[selectedService]} providers={providerQuery.data?.providers?.[selectedService] || []} readiness={providerQuery.data?.readiness?.[selectedService] || {}} onProviderChange={(provider) => changeProvider(selectedService, provider)} onParamChange={(field, value) => updateService(selectedService, field, value)} />{saveError && <p role="alert" className="mt-3 rounded-lg border border-destructive/25 bg-destructive/5 px-3 py-2 text-sm text-destructive">{saveError}</p>}</div>}<SheetFooter className="border-t px-5"><Button disabled={!chainDirty || blockedBySession || saveMutation.isPending} onClick={saveChain}>{saveMutation.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}{saveMutation.isPending ? 'Saving…' : 'Save provider chain'}</Button></SheetFooter></SheetContent></Sheet>
 
       <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2">
         {testOpen && <div className="absolute bottom-full right-0 mb-3"><VoiceTestPanel session={session} agentName={config.name} onClose={closeTestPanel} /></div>}

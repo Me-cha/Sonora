@@ -51,6 +51,8 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             ("llm", "Anthropic", {}), ("llm", "Google", {}),
             ("tts", "Cartesia", {"language": "en"}),
             ("tts", "ElevenLabs", {"language": "en"}),
+            ("tts", "ElevenLabs Dialogue", {"model": "eleven_v3_conversational", "language": "en"}),
+            ("tts", "ElevenLabs Dialogue", {"model": "eleven_v4_turbo"}),
             ("tts", "OpenAI", {"voice": "alloy"}),
             ("sts", "OpenAIRealtime", {"voice": "alloy"}),
         ]

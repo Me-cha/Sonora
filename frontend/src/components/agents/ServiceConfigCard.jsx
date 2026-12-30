@@ -30,6 +30,11 @@ const fields = {
   tts: {
     OpenAI: { model: [['gpt-4o-mini-tts', 'GPT-4o mini TTS']], voice: voices },
     Cartesia: { model: [['sonic-3', 'Sonic 3']], voice_id: [], language: languages },
+    'ElevenLabs Dialogue': {
+      model: [['eleven_v4_turbo', 'Eleven v4 Turbo'], ['eleven_v4', 'Eleven v4'], ['eleven_v3_conversational', 'Eleven v3 Conversational'], ['eleven_v3', 'Eleven v3']],
+      voice_id: [],
+      language: languages,
+    },
     ElevenLabs: { model: [['eleven_flash_v2_5', 'Eleven Flash v2.5'], ['eleven_multilingual_v2', 'Eleven Multilingual v2']], voice_id: [], language: languages },
   },
   sts: { OpenAIRealtime: { model: [['gpt-realtime', 'GPT Realtime'], ['gpt-realtime-mini', 'GPT Realtime mini']], voice: voices } },
@@ -52,7 +57,8 @@ function ParameterSelect({ field, options, value, onChange }) {
 }
 
 export function ServiceConfigCard({ kind, config, providers = [], readiness = {}, onProviderChange, onParamChange }) {
-  const voiceQuery = useQuery({ queryKey: ['elevenlabs-voices'], queryFn: async ({ signal }) => (await agentApi.elevenLabsVoices({ signal })).data?.voices || [], enabled: kind === 'tts' && config?.provider === 'ElevenLabs', staleTime: 300_000, retry: false });
+  const usesElevenLabs = kind === 'tts' && ['ElevenLabs', 'ElevenLabs Dialogue'].includes(config?.provider);
+  const voiceQuery = useQuery({ queryKey: ['elevenlabs-voices'], queryFn: async ({ signal }) => (await agentApi.elevenLabsVoices({ signal })).data?.voices || [], enabled: usesElevenLabs, staleTime: 300_000, retry: false });
   if (!config) return null;
   const { title, description, Icon } = serviceInfo[kind];
   const providerReady = readiness[config.provider]?.configured;
@@ -63,10 +69,13 @@ export function ServiceConfigCard({ kind, config, providers = [], readiness = {}
       <CardHeader className="pb-3"><div className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted"><Icon className="size-4 text-muted-foreground" /></span><div><h3 className="text-sm font-semibold">{title}</h3><p className="mt-1 text-xs text-muted-foreground">{description}</p></div></div></CardHeader>
       <CardContent className="space-y-3">
         <div className="space-y-1.5"><Label>Provider</Label><Select value={config.provider} onValueChange={onProviderChange}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent>{availableProviders.map((provider) => <SelectItem value={provider} key={provider}>{provider}</SelectItem>)}</SelectContent></Select></div>
-        {Object.entries(availableFields).map(([field, options]) => <ParameterSelect key={`${kind}-${config.provider}-${field}`} field={field} options={field === 'voice_id' && config.provider === 'ElevenLabs' ? (voiceQuery.data || []).map((voice) => [voice.id, `${voice.name}${voice.requires_paid_plan ? ' · paid plan' : ''}`]) : options} value={config.params?.[field]} onChange={(value) => onParamChange(field, value)} />)}
+        {Object.entries(availableFields).map(([field, options]) => <ParameterSelect key={`${kind}-${config.provider}-${field}`} field={field} options={field === 'voice_id' && usesElevenLabs ? (voiceQuery.data || []).map((voice) => [voice.id, `${voice.name}${voice.requires_paid_plan ? ' · paid plan' : ''}`]) : options} value={config.params?.[field]} onChange={(value) => onParamChange(field, value)} />)}
         {kind === 'llm' && ['OpenAI', 'Anthropic', 'Google'].includes(config.provider) && <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor={`${kind}-temperature`}>Temperature</Label><Input id={`${kind}-temperature`} type="number" min="0" max="2" step="0.1" value={config.params?.temperature ?? ''} placeholder="Provider default" onChange={(event) => onParamChange('temperature', event.target.value ? Number(event.target.value) : null)} /></div><div className="space-y-1.5"><Label htmlFor={`${kind}-max-tokens`}>Max tokens</Label><Input id={`${kind}-max-tokens`} type="number" min="1" step="1" value={config.params?.max_tokens ?? ''} placeholder="Provider default" onChange={(event) => onParamChange('max_tokens', event.target.value ? Number(event.target.value) : null)} /></div></div>}
-        {config.provider === 'ElevenLabs' && voiceQuery.isError && <p className="text-xs text-muted-foreground">{voiceQuery.error.message} You can paste a voice ID manually.</p>}
-        {config.provider === 'ElevenLabs' && voiceQuery.data?.some((voice) => voice.id === config.params?.voice_id && voice.requires_paid_plan) && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">This copied library voice needs a paid ElevenLabs plan for API synthesis. Choose a premade voice to use a free plan.</p>}
+        {usesElevenLabs && voiceQuery.isError && <p className="text-xs text-muted-foreground">{voiceQuery.error.message} You can paste a voice ID manually.</p>}
+        {usesElevenLabs && voiceQuery.data?.some((voice) => voice.id === config.params?.voice_id && voice.requires_paid_plan) && <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">This copied library voice needs a paid ElevenLabs plan for API synthesis. Choose a premade voice to use a free plan.</p>}
+        {config.provider === 'ElevenLabs' && /^eleven_v[34]/.test(config.params?.model ?? '') && (
+          <p role="alert" className="text-xs text-destructive">Select ElevenLabs Dialogue to use Eleven v3 or v4.</p>
+        )}
         {providerReady === false && <p className="rounded-lg bg-muted px-3 py-2 text-xs text-muted-foreground">Add {readiness[config.provider]?.credential_env || 'provider credentials'} to <code>backend/.env</code>.</p>}
       </CardContent>
     </Card>

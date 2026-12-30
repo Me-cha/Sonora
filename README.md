@@ -28,7 +28,7 @@ can create and review saved agents before adding any provider credentials.
 
 Add credentials to **`backend/.env`**. For a cascaded voice agent, configure a
 provider for each stage. For a realtime agent, configure its realtime provider.
-The **Providers** page shows which credentials the backend has loaded.
+The **API keys** page shows which credentials the backend has loaded and lets you filter by provider.
 
 | Stage | Environment variables |
 | --- | --- |
@@ -43,6 +43,9 @@ If you change `API_PORT` or `VOICE_PORT`, the start script rebuilds the
 frontend with the matching ports.
 
 ## Using Sonora
+
+**Dashboard** summarizes session activity, latency, and the most used saved agents.
+Choose 7 or 30 days to change the reporting window.
 
 1. In **Agents**, click **Create agent** and pick a starting template.
 

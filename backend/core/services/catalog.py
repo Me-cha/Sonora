@@ -12,6 +12,7 @@ SPECS = {
     ("llm", "Google"): ("google.llm", "GoogleLLMService", "GOOGLE_API_KEY"),
     ("tts", "Cartesia"): ("cartesia.tts", "CartesiaTTSService", "CARTESIA_API_KEY"),
     ("tts", "ElevenLabs"): ("elevenlabs.tts", "ElevenLabsTTSService", "ELEVENLABS_API_KEY"),
+    ("tts", "ElevenLabs Dialogue"): ("elevenlabs.dialogue.tts", "ElevenLabsDialogueTTSService", "ELEVENLABS_API_KEY"),
     ("tts", "OpenAI"): ("openai.tts", "OpenAIRealtimeTTSService", "OPENAI_API_KEY"),
     ("sts", "OpenAIRealtime"): ("openai.realtime.llm", "OpenAIRealtimeLLMService", "OPENAI_API_KEY"),
 }
@@ -45,7 +46,9 @@ def create_service(category: str, config: dict, system_prompt: str | None = None
         params["voice"] = params.pop("voice_id")
     if category == "tts" and config["provider"] == "Cartesia":
         params.setdefault("voice", "79a125e8-cd45-4c13-8a67-188112f4dd22")
-    if category == "tts" and config["provider"] == "ElevenLabs":
+    if category == "tts" and config["provider"] in {"ElevenLabs", "ElevenLabs Dialogue"}:
+        if config["provider"] == "ElevenLabs" and params.get("model", "").startswith(("eleven_v3", "eleven_v4")):
+            raise ValueError("Select ElevenLabs Dialogue as the voice synthesis provider for Eleven v3 and v4 models")
         params.setdefault("voice", "EXAVITQu4vr4xnSDxMaL")
     if category == "sts":
         from pipecat.services.openai.realtime.events import SessionProperties, AudioConfiguration, AudioOutput

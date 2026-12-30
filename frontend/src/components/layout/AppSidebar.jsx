@@ -1,9 +1,10 @@
 import { createElement } from 'react';
-import { AudioLines, Bot, ChartNoAxesCombined, Settings2 } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { LayoutDashboard, ChartNoAxesCombined, Bot, KeyRound } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -15,22 +16,20 @@ import {
 } from '@/components/ui/sidebar';
 
 const links = [
-  { to: '/', label: 'Agents', icon: Bot, end: true },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/agents', label: 'Agents', icon: Bot },
   { to: '/analytics', label: 'Analytics', icon: ChartNoAxesCombined },
-  { to: '/providers', label: 'Providers', icon: Settings2 },
+  { to: '/api-keys', label: 'API keys', icon: KeyRound },
 ];
 
 export function AppSidebar() {
   return (
     <Sidebar collapsible="icon" variant="inset" className="border-0">
       <SidebarHeader className="px-3 py-4">
-        <div className="flex items-center gap-2.5 px-1">
-          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground"><AudioLines className="size-4" /></span>
-          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-            <p className="text-sm font-semibold tracking-tight">sonora<span className="text-primary">.</span></p>
-            <p className="text-[10px] font-medium uppercase tracking-[0.15em] text-sidebar-foreground/55">voice workspace</p>
-          </div>
-        </div>
+        <Link to="/" aria-label="Sonora dashboard" className="flex w-fit items-center gap-2 rounded-md px-1 focus-visible:outline-2 focus-visible:outline-sidebar-ring">
+          <img src="/mark.svg" alt="" className="size-8 shrink-0" />
+          <span className="whitespace-nowrap text-xl font-semibold tracking-tight group-data-[collapsible=icon]:hidden">sonora</span>
+        </Link>
       </SidebarHeader>
       <SidebarContent className="px-2">
         <SidebarGroup>
@@ -49,7 +48,9 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup className="mt-4 group-data-[collapsible=icon]:hidden">
+      </SidebarContent>
+      <SidebarFooter className="px-2 pb-4 group-data-[collapsible=icon]:hidden">
+        <SidebarGroup>
           <SidebarGroupLabel>Local runtime</SidebarGroupLabel>
           <SidebarGroupContent>
             <div className="mx-2 flex items-center gap-2 rounded-lg border border-sidebar-border/70 bg-sidebar-accent/40 px-3 py-2.5 text-xs text-sidebar-foreground/75">
@@ -58,7 +59,7 @@ export function AppSidebar() {
             </div>
           </SidebarGroupContent>
         </SidebarGroup>
-      </SidebarContent>
+      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

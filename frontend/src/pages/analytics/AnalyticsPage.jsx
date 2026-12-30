@@ -15,10 +15,11 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 
-const pageSize = 30;
+import { TablePagination } from '@/components/shared/TablePagination';
 
 export function AnalyticsPage() {
-  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [agentId, setAgentId] = useState('');
@@ -30,7 +31,7 @@ export function AnalyticsPage() {
     queryFn: ({ signal }) => conversationApi.agents(signal),
     select: ({ items }) => [...items].sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id)),
   });
-  const filters = { offset, agentId, search: search.trim(), sort };
+  const filters = { offset: (page - 1) * pageSize, limit: pageSize, agentId, search: search.trim(), sort };
   const history = useQuery({
     queryKey: ['conversations', 'list', filters],
     queryFn: ({ signal }) => conversationApi.list({ ...filters, signal }),
@@ -54,16 +55,16 @@ export function AnalyticsPage() {
         <div className="relative w-full sm:max-w-xs">
           <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input type="search" aria-label="Search conversations" placeholder="Search agents or transcripts" maxLength={150}
-            className="pl-8" value={search} onChange={(event) => { setSearch(event.target.value); setOffset(0); }} />
+            className="pl-8" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} />
         </div>
-        <Select value={agentId || 'all'} onValueChange={(value) => { setAgentId(value === 'all' ? '' : value); setOffset(0); }}>
+        <Select value={agentId || 'all'} onValueChange={(value) => { setAgentId(value === 'all' ? '' : value); setPage(1); }}>
           <SelectTrigger aria-label="Filter by agent" className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All agents</SelectItem>
             {agents.data?.map(({ id, name }) => <SelectItem key={id} value={id}>{name || id}</SelectItem>)}
           </SelectContent>
         </Select>
-        <Select value={sort} onValueChange={(value) => { setSort(value); setOffset(0); }}>
+        <Select value={sort} onValueChange={(value) => { setSort(value); setPage(1); }}>
           <SelectTrigger aria-label="Sort conversations" className="w-44"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="newest">Newest first</SelectItem>
@@ -101,11 +102,11 @@ export function AnalyticsPage() {
           </Table>
         </Card>
       )}
-      {(offset > 0 || history.data?.has_more) && (
-        <div className="mt-3 flex justify-end gap-2">
-          <Button variant="outline" disabled={offset === 0} onClick={() => setOffset(offset - pageSize)}>Previous</Button>
-          <Button variant="outline" disabled={!history.data?.has_more} onClick={() => setOffset(offset + pageSize)}>Next</Button>
-        </div>
+      {(history.data || page > 1) && (
+        <Card className="mt-3 gap-0 py-0 shadow-none">
+          <TablePagination page={page} pageSize={pageSize} total={history.data?.total} loading={history.isFetching}
+            onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+        </Card>
       )}
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent side="right"
