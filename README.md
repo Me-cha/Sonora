@@ -1,5 +1,7 @@
 # Sonora
 
+[![MIT license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 Sonora is a local, single-user workspace for creating and testing voice agents.
 Start with an agent template, choose speech and model providers, then run a
 browser voice test or place a phone call through Twilio. Analytics shows saved
@@ -94,3 +96,13 @@ Agents, transcripts, and metrics are stored in the `sonora_mongo_data` Docker
 volume. The stop and restart scripts preserve it. See the
 [backend guide](backend/README.md) and [frontend guide](frontend/README.md) for
 development and API details.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and pull request
+guidance. For security issues, follow the [security policy](SECURITY.md).
+
+## License
+
+Sonora is released under the [MIT License](LICENSE). The bundled Figtree font
+is covered by its own [SIL Open Font License](frontend/src/assets/fonts/OFL.txt).
