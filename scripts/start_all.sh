@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
-compose up -d --build --wait --wait-timeout 180 "$@" backend
+compose up -d --build --wait --wait-timeout 180 "$@" backend frontend
 compose ps

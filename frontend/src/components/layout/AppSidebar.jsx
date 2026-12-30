@@ -1,10 +1,9 @@
 import { createElement } from 'react';
-import { Activity, AudioLines, Bot, ChartNoAxesCombined, Settings2 } from 'lucide-react';
+import { AudioLines, Bot, ChartNoAxesCombined, Settings2 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -60,13 +59,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-3 group-data-[collapsible=icon]:hidden">
-        <div className="flex items-center gap-2.5 rounded-lg border border-sidebar-border/60 bg-sidebar-accent/30 px-3 py-2.5">
-          <div className="grid size-8 place-items-center rounded-full bg-sidebar-accent text-xs font-semibold">M</div>
-          <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium">Mehul</p><p className="text-[10px] text-sidebar-foreground/55">Local operator</p></div>
-          <Activity className="size-4 text-sidebar-foreground/50" />
-        </div>
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   );

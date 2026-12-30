@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-BACKEND_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+BACKEND_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../backend" && pwd)"
 ENV_FILE="$BACKEND_DIR/.env"
 
 if [[ ! -f "$ENV_FILE" ]]; then
@@ -57,7 +57,7 @@ if ! ngrok config check >/dev/null 2>&1; then
 fi
 
 if ! command -v curl >/dev/null 2>&1 || ! curl --silent --show-error --fail --max-time 3 "http://127.0.0.1:$PORT_VALUE/ready" >/dev/null; then
-  printf 'Sonora API is not ready on port %s. Start the backend with backend/scripts/start_all.sh first.\n' "$PORT_VALUE" >&2
+  printf 'Sonora API is not ready on port %s. Start the backend with scripts/start_all.sh first.\n' "$PORT_VALUE" >&2
   exit 1
 fi
 

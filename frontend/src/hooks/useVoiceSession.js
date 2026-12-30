@@ -134,7 +134,7 @@ export function useVoiceSession(agentId) {
         clientRef.current = client;
         try {
           setState(attempt === 0 ? 'starting' : 'connecting');
-          await client.connect({ ws_url: 'ws://127.0.0.1:8765' });
+          await client.connect({ ws_url: import.meta.env.VITE_VOICE_WS_URL || 'ws://127.0.0.1:8765' });
           connected = true;
           connectedRef.current = true;
           intentionalRef.current = false;

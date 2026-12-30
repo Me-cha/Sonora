@@ -1,26 +1,28 @@
-# Local voice-agent backend
+# Sonora backend
 
-Single-operator FastAPI backend with persistent MongoDB agent configurations and prompts. No login or user accounts. Docker publishes the API and voice socket on `127.0.0.1` only; MongoDB is internal to the Compose network. The frontend is not part of this change.
+Single-operator FastAPI backend with persistent MongoDB agent configurations and prompts. No login or user accounts. Docker publishes the API and voice socket on `127.0.0.1` only; MongoDB is internal to the Compose network.
 
 ## Start and manage
 
 Requires Docker Desktop with Compose v2.24+ running. Run these from the repository root (the scripts also work from other directories when invoked by absolute path):
 
 ```sh
-./backend/scripts/build_all.sh     # Pull MongoDB and build the API image
-./backend/scripts/start_all.sh     # Build if needed, start DB + API, wait for readiness
-./backend/scripts/stop_all.sh      # Stop this project's containers; keep data
-./backend/scripts/restart_all.sh   # Rebuild/recreate DB + API; keep data
-./backend/scripts/status_all.sh
-./backend/scripts/logs_all.sh
-./backend/scripts/test_all.sh      # Build isolated test image and run the complete suite
+./scripts/build_all.sh     # Pull MongoDB and build the application images
+./scripts/start_all.sh     # Start MongoDB, API, and frontend, and wait for readiness
+./scripts/stop_all.sh      # Stop this project's containers; keep data
+./scripts/restart_all.sh   # Rebuild/recreate MongoDB, API, and frontend; keep data
+./scripts/status_all.sh
+./scripts/logs_all.sh
+./scripts/test_all.sh      # Build isolated test image and run the complete suite
 ```
 
-`start_all.sh` is sufficient for first use. `build_all.sh --no-cache` forces a clean API build. Start/restart return nonzero when services cannot become healthy. Scripts never run `down -v`, prune Docker, or remove the database volume. They do not affect unrelated Docker projects. The Compose project is named `telephony-dashboard`.
+`start_all.sh` is sufficient for first use. `build_all.sh --no-cache` forces a clean application build. Start/restart return nonzero when services cannot become healthy. Scripts never run `down -v`, prune Docker, or remove the database volume. They do not affect unrelated Docker projects. The Compose project is named `sonora`.
 
-Open **http://127.0.0.1:8000/docs**. `/health` checks the HTTP process; `/ready` checks MongoDB. Source is copied into the image rather than bind-mounted: after changing Python code or `.env`, run restart. MongoDB data lives in the named `telephony-dashboard_mongo_data` volume and survives image rebuilds and container recreation.
+Open **http://127.0.0.1:8000/docs**. `/health` checks the HTTP process; `/ready` checks MongoDB. Source is copied into the image rather than bind-mounted: after changing Python code or `.env`, run restart. MongoDB data lives in the named `sonora_mongo_data` volume and survives image rebuilds and container recreation.
 
-If migrating from the original Compose project, stop its `backend-backend-1` container before starting this project, otherwise port 8000 will be occupied. The old setup did not include MongoDB; no automatic import from an external database is performed.
+Existing installations can reuse a prior Compose MongoDB volume by setting
+`SONORA_MONGO_VOLUME` in `backend/.env`. Stop the old stack before reusing the
+volume or binding the same ports.
 
 ## Environment
 
@@ -75,7 +77,7 @@ The Call agent dialog combines a country code (India by default) and a national 
 
 The local backend allows **one active voice agent/conversation at a time**, using port 8765. A second start returns 409. Stopping or disconnecting cleans up the worker and socket. A process restart leaves saved agents in `stored` state; it does not automatically call paid providers.
 
-The voice socket uses **Pipecat Protobuf framing**, with mono signed 16-bit PCM input at 16 kHz and output at 24 kHz. It is not a raw browser MediaRecorder/WebM endpoint. Allowed browser origins are localhost/127.0.0.1 on ports 5173 and 3000. A compatible audio client is a later frontend task. Provider connections can incur usage when an agent starts.
+The voice socket uses **Pipecat Protobuf framing**, with mono signed 16-bit PCM input at 16 kHz and output at 24 kHz. It is not a raw browser MediaRecorder/WebM endpoint. Allowed browser origins are localhost/127.0.0.1 on ports 5173 and 3000. The Sonora dashboard connects to this socket for browser tests. Provider connections can incur usage when an agent starts.
 
 Validated here: constructors for cloud providers, real worker/runner and WebSocket start/disconnect/cleanup with local processors, persistence and API contracts. No paid-provider conversation, carrier phone call or microphone end-to-end test was performed. Local Whisper model inference was not run. This is a local foundation, not a deployed multi-tenant service.
 
@@ -90,7 +92,7 @@ Tested with Python 3.12, Pipecat **1.19.0**, FastAPI **0.170.3**, Uvicorn **0.58
 - `python verify_installation.py`: check installed requirements and provider/runtime imports inside the container.
 
 ```sh
-docker compose -f backend/docker-compose.yml exec backend python verify_installation.py
+docker compose --env-file backend/.env exec backend python verify_installation.py
 ```
 
 Tests use uniquely named disposable `telephony_test_*` databases and no real provider credentials. They do not clear the operator's database. The old `test_pipecat_backend.py` entry point now runs pytest and propagates failure instead of printing misleading successes. Pipecat's WebSocket internals currently emit upstream deprecation warnings; those warnings are not suppressed.

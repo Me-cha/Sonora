@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 source "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
-compose logs -f --tail 100 "$@" backend mongodb
+compose logs -f --tail 100 "$@" frontend backend mongodb

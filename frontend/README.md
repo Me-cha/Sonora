@@ -17,6 +17,7 @@ src/
 ├── hooks/               Query keys and voice session hook
 └── pages/
     ├── agents/          Agent list and combined configuration/live workspace
+    ├── analytics/       Session history and detail drawer
     └── providers/       Provider readiness page
 ```
 
@@ -27,25 +28,26 @@ src/
 | `/` | Search and browse agent configurations |
 | Create agent dialog | Pick one of four templates to create and open its workspace |
 | `/agents/:id` | Manually save prompt and provider-chain changes; edit agent metadata in a dialog and open the live-test dialog |
+| `/analytics` | Browse session transcripts, settings, and metrics |
 | `/providers` | Check provider credentials configured on the backend |
 
 ## Run locally
 
-Start the backend and MongoDB from the repository root:
+From the repository root, run `./scripts/start_all.sh` and open
+[Sonora](http://127.0.0.1:5173).
+
+For frontend development, stop the Docker frontend before letting Vite use
+port 5173. Leave the API and MongoDB running.
 
 ```sh
-./backend/scripts/start_all.sh
-```
-
-Then run the dashboard:
-
-```sh
+docker compose --env-file backend/.env stop frontend
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5173. The API defaults to http://127.0.0.1:8000; set `VITE_API_URL` to override it.
+The development frontend defaults to API port 8000 and browser voice port
+8765. Override them with `VITE_API_URL` and `VITE_VOICE_WS_URL` when needed.
 
 ## Stack and design
 
